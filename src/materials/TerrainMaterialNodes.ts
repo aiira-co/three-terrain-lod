@@ -164,14 +164,14 @@ export class TerrainMaterialNodes {
         const spreadNode = this.heightSmoothingSpreadNode;
 
         return Fn(() => {
-            const texelSizeX = float(1.0 / heightMapWidth).mul(spreadNode).toVar();
-            const texelSizeY = float(1.0 / heightMapHeight).mul(spreadNode).toVar();
+            const texelSizeX = float(1.0 / heightMapWidth).mul(float(spreadNode)).toVar();
+            const texelSizeY = float(1.0 / heightMapHeight).mul(float(spreadNode)).toVar();
 
             const hC = texture(heightMapNode as TextureNode, globalUV).r.toVar();
-            const hN = texture(heightMapNode as TextureNode, globalUV.add(vec2(0, texelSizeY.negate()))).r.toVar();
-            const hS = texture(heightMapNode as TextureNode, globalUV.add(vec2(0, texelSizeY))).r.toVar();
-            const hE = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX, 0))).r.toVar();
-            const hW = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX.negate(), 0))).r.toVar();
+            const hN = texture(heightMapNode as TextureNode, globalUV.add(vec2(float(0), texelSizeY.negate()))).r.toVar();
+            const hS = texture(heightMapNode as TextureNode, globalUV.add(vec2(float(0), texelSizeY))).r.toVar();
+            const hE = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX, float(0)))).r.toVar();
+            const hW = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX.negate(), float(0)))).r.toVar();
             const hNE = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX, texelSizeY.negate()))).r.toVar();
             const hNW = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX.negate(), texelSizeY.negate()))).r.toVar();
             const hSE = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX, texelSizeY))).r.toVar();
@@ -203,12 +203,12 @@ export class TerrainMaterialNodes {
 
             // Sample 8 surrounding heights using Sobel kernel
             const hTL = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX.negate(), texelSizeY.negate()))).r.toVar();
-            const hTC = texture(heightMapNode as TextureNode, globalUV.add(vec2(0, texelSizeY.negate()))).r.toVar();
+            const hTC = texture(heightMapNode as TextureNode, globalUV.add(vec2(float(0), texelSizeY.negate()))).r.toVar();
             const hTR = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX, texelSizeY.negate()))).r.toVar();
-            const hCL = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX.negate(), 0))).r.toVar();
-            const hCR = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX, 0))).r.toVar();
+            const hCL = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX.negate(), float(0)))).r.toVar();
+            const hCR = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX, float(0)))).r.toVar();
             const hBL = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX.negate(), texelSizeY))).r.toVar();
-            const hBC = texture(heightMapNode as TextureNode, globalUV.add(vec2(0, texelSizeY))).r.toVar();
+            const hBC = texture(heightMapNode as TextureNode, globalUV.add(vec2(float(0), texelSizeY))).r.toVar();
             const hBR = texture(heightMapNode as TextureNode, globalUV.add(vec2(texelSizeX, texelSizeY))).r.toVar();
 
             // Sobel operators
@@ -220,7 +220,7 @@ export class TerrainMaterialNodes {
             const dx = sobelX.mul(strengthX).toVar();
             const dz = sobelZ.mul(strengthZ).toVar();
 
-            const normal = vec3(dx.negate(), 1, dz.negate()).toVar();
+            const normal = vec3(dx.negate() as any, float(1), dz.negate() as any).toVar();
             return normalize(normal);
         })();
     }
