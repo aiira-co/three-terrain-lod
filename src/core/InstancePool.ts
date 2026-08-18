@@ -16,6 +16,13 @@ export class InstancePool {
   }
 
   /**
+   * Number of instance IDs that can still be acquired.
+   */
+  getAvailableCount(): number {
+    return this.freeIds.length + Math.max(0, this.maxInstances - this.nextId);
+  }
+
+  /**
    * Acquire an instance ID from the pool.
    * @returns Instance ID or null if pool is exhausted
    */

@@ -49,6 +49,7 @@ export class TerrainLOD extends THREE.Group {
   private instancePool: InstancePool;
   private needsUpdate: boolean = false;
   private visibleInstanceIds: Set<number> = new Set();
+  private activeCount: number = 0;
 
   // Instance attribute arrays
   private instanceUVTransforms: Float32Array;
@@ -61,6 +62,9 @@ export class TerrainLOD extends THREE.Group {
   private readonly frustum: THREE.Frustum = new THREE.Frustum();
   private readonly frustumProjectionMatrix: THREE.Matrix4 = new THREE.Matrix4();
   private readonly chunkBoundsSphere: THREE.Sphere = new THREE.Sphere();
+  private readonly _terrainWorldInverse: THREE.Matrix4 = new THREE.Matrix4();
+  private readonly _localCameraWorldMatrix: THREE.Matrix4 = new THREE.Matrix4();
+  private readonly _localLodCamera: THREE.Camera = new THREE.Camera();
 
   // Material provider
   private materialProvider: TerrainMaterialProvider;
@@ -77,7 +81,9 @@ export class TerrainLOD extends THREE.Group {
 
   constructor(config: TerrainConfig = {}) {
     super();
-    const maxChunks = config.maxChunks ?? 500;
+    const levels = config.levels ?? 6;
+    const minChunksForLevels = 4 ** Math.max(0, levels - 1);
+    const maxChunks = Math.max(config.maxChunks ?? 500, minChunksForLevels);
 
     this.config = {
       heightMapUrl: config.heightMapUrl || '',
@@ -290,9 +296,20 @@ export class TerrainLOD extends THREE.Group {
     edgeSkirtAttr.setUsage(THREE.DynamicDrawUsage);
     this.instancedMesh.geometry.setAttribute('instanceEdgeSkirt', edgeSkirtAttr);
 
-    this.instancedMesh.count = 0;
+    this.instancedMesh.count = this.config.maxChunks;
     // Keep mesh-level culling disabled; per-chunk visibility is handled manually.
     this.instancedMesh.frustumCulled = false;
+
+    this.instancedMesh.onBeforeRender = () => {
+      if (this.instancedMesh) {
+        this.instancedMesh.count = this.activeCount;
+      }
+    };
+    this.instancedMesh.onAfterRender = () => {
+      if (this.instancedMesh) {
+        this.instancedMesh.count = this.config.maxChunks;
+      }
+    };
 
     this.add(this.instancedMesh);
   }
@@ -329,9 +346,7 @@ export class TerrainLOD extends THREE.Group {
     const entries = this.instancePool.getActiveEntries();
     if (entries.length === 0) {
       this.visibleInstanceIds.clear();
-      if (this.instancedMesh.count !== 0) {
-        this.instancedMesh.count = 0;
-      }
+      this.activeCount = 0;
       return;
     }
 
@@ -359,9 +374,7 @@ export class TerrainLOD extends THREE.Group {
       }
     }
 
-    if (this.instancedMesh.count !== highestVisibleId + 1) {
-      this.instancedMesh.count = highestVisibleId + 1;
-    }
+    this.activeCount = highestVisibleId + 1;
     if (matrixChanged) {
       this.instancedMesh.instanceMatrix.needsUpdate = true;
     }
@@ -423,15 +436,47 @@ export class TerrainLOD extends THREE.Group {
   // ============================================
 
   /**
+   * Whether the instance pool can satisfy additional chunk registrations.
+   * Splitting a leaf releases one instance and creates four children (net +3).
+   * @internal Called by QuadtreeNode
+   */
+  public canAcquireInstances(count: number): boolean {
+    return this.instancePool.getAvailableCount() >= count;
+  }
+
+  /**
+   * Express a world-space camera in terrain-local coordinates for LOD + culling.
+   */
+  private getTerrainLocalCamera(camera: THREE.Camera): THREE.Camera {
+    this.updateWorldMatrix(true, false);
+    camera.updateWorldMatrix(true, false);
+
+    this._terrainWorldInverse.copy(this.matrixWorld).invert();
+    this._localCameraWorldMatrix.multiplyMatrices(this._terrainWorldInverse, camera.matrixWorld);
+
+    this._localLodCamera.matrixWorld.copy(this._localCameraWorldMatrix);
+    this._localLodCamera.matrixWorld.decompose(
+      this._localLodCamera.position,
+      this._localLodCamera.quaternion,
+      this._localLodCamera.scale
+    );
+    this._localLodCamera.matrixWorldInverse.copy(this._localCameraWorldMatrix).invert();
+    this._localLodCamera.projectionMatrix.copy(camera.projectionMatrix);
+    this._localLodCamera.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    return this._localLodCamera;
+  }
+
+  /**
    * Update the terrain LOD based on camera position.
    * Call this every frame in your render loop.
-   * @param camera - The camera to use for LOD calculations
+   * @param camera - World-space camera used for LOD calculations
    */
   public update(camera: THREE.Camera): void {
     if (this.isInitialized && this.root && this.instancedMesh) {
-      setCurrentCamera(camera);
+      const localCamera = this.getTerrainLocalCamera(camera);
+      setCurrentCamera(localCamera);
       this.root.update();
-      this.updateFrustumVisibility(camera);
+      this.updateFrustumVisibility(localCamera);
 
       if (this.needsUpdate) {
         this.updateEdgeSkirtMasks();

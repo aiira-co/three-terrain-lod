@@ -50,7 +50,8 @@ export class QuadtreeNode {
     const mergeDistance = splitDistance * Math.max(1, config.lodHysteresis);
 
     if (this.isLeaf) {
-      if (canSplit && distance < splitDistance) {
+      const requiredInstancesToSplit = this.instanceId === -1 ? 4 : 3;
+      if (canSplit && distance < splitDistance && this.terrain.canAcquireInstances(requiredInstancesToSplit)) {
         this.split();
         this.children.forEach(child => child.update());
       } else if (this.instanceId === -1) {
