@@ -156,9 +156,14 @@ export class TerrainLOD extends THREE.Group {
     if (this.config.heightMapUrl) {
       this.heightMap = await loader.loadAsync(this.config.heightMapUrl);
       this.proceduralHeightMap = null;
-    } else {
+    } else if (!this.heightMap) {
+      // Black is height 0. A terrain with no authored map sits on the floor, and an editor
+      // that already published a heightmap before init finished keeps that map.
       this.heightMap = this.generateProceduralHeightmap();
       this.proceduralHeightMap = this.heightMap;
+    }
+    if (!this.heightMap) {
+      return;
     }
     this.heightMap.wrapS = this.heightMap.wrapT = THREE.ClampToEdgeWrapping;
     this.heightMap.magFilter = THREE.LinearFilter;
@@ -183,30 +188,8 @@ export class TerrainLOD extends THREE.Group {
     canvas.height = size;
     const ctx = canvas.getContext('2d')!;
 
+    // Black is normalized height 0, so an unauthored terrain rests on the floor.
     ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, size, size);
-
-    const numCircles = 600;
-    for (let i = 0; i < numCircles; i++) {
-      const x = Math.random() * size;
-      const y = Math.random() * size;
-      const radius = Math.random() * 100 + 50;
-      const opacity = Math.random() * 0.1;
-
-      const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
-      grad.addColorStop(0, `rgba(255, 255, 255, ${opacity})`);
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    const centerGrad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    centerGrad.addColorStop(0, 'rgba(255, 255, 255, 0.5)');
-    centerGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = centerGrad;
     ctx.fillRect(0, 0, size, size);
 
     return new THREE.CanvasTexture(canvas);
