@@ -7,10 +7,7 @@ export {
   TerrainMaterialContext,
   ChunkInstanceData,
   InstancePool,
-  QuadtreeNode,
-  HeightmapCompositor,
-  BrushData,
-  HeightmapCompositorConfig
+  QuadtreeNode
 } from './core';
 
 // Material exports
